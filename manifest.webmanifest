@@ -3,7 +3,7 @@
   "short_name": "Dashboard",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0D1116",
-  "theme_color": "#0D1116",
+  "background_color": "#030A11",
+  "theme_color": "#030A11",
   "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
 }
