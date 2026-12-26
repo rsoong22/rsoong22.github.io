@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D1116">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+html, body { margin: 0; height: 100%; background: #0D1116; overflow: hidden; }
+body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#app { width: 100%; height: 100%; }
+#loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #9DA8B4; font: 16px/1.5 system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="loading" role="status">Loading your dashboard</div>
+<script src="config.js"></script>
+<script>
+{
+  // The app needs a browser from late 2024 or newer (iOS 18.2 on iPhones).
+  const say = text => { const e = document.getElementById('loading'); if (e) e.textContent = text; };
+  const modern = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0]);
+  if (typeof WebAssembly !== 'object' || !WebAssembly.validate(modern)) {
+    say('This browser is too old for the dashboard. Update it, or on an iPhone update to iOS 18.2 or later.');
+  } else {
+    addEventListener('unhandledrejection', () => say('The dashboard could not start. Reload the page to try again.'));
+    const script = document.createElement('script');
+    script.src = 'homedash.js';
+    script.onerror = () => say('The dashboard could not load. Check your connection, then reload the page.');
+    document.body.append(script);
+  }
+}
+</script>
+</body>
+</html>
