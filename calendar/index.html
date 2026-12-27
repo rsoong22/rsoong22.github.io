@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connect Google Calendar, Home Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../icon.png">
+<style>
+body { margin: 0; background: #030A11; color: #E2F6FD; font: 17px/1.6 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 40px 20px 64px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 20px; }
+h2 { font-size: 19px; margin: 32px 0 8px; color: #4FD8FF; }
+a { color: #4FD8FF; }
+li { margin: 10px 0; }
+textarea { box-sizing: border-box; width: 100%; height: 150px; margin-top: 8px; padding: 12px; background: #071724; color: #B9DCEA; border: 1px solid #17394A; font: 13px/1.5 ui-monospace, monospace; }
+button { min-height: 44px; padding: 8px 18px; background: #0B2A3A; color: #4FD8FF; border: 1px solid #4FD8FF; font: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<h1>Connect Google Calendar</h1>
+<p>A small script in your own Google account sends your next week to the dashboard. It takes about five minutes, is easiest on a computer, and doesn't need a tablet.</p>
+<p><strong>Keep the link private.</strong> Whoever has the link you make here can read those events, including titles and locations. They can't change anything.</p>
+<h2>1. Make the script</h2>
+<ol>
+<li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">a new Apps Script project</a>, signed in to the Google account that has your calendar.</li>
+<li>Replace everything in <strong>Code.gs</strong> with this:<br>
+<textarea id="script" readonly aria-label="Script"></textarea><button data-copy="script">Copy script</button></li>
+<li>Open <strong>Project Settings</strong> (the gear) and tick <strong>Show "appsscript.json" manifest file in editor</strong>.</li>
+<li>Go back to the <strong>Editor</strong>, open <strong>appsscript.json</strong>, and replace everything in it with this. It limits the script to reading.<br>
+<textarea id="manifest" readonly aria-label="Manifest"></textarea><button data-copy="manifest">Copy manifest</button></li>
+<li>Save both files.</li>
+</ol>
+<h2>2. Turn it on</h2>
+<ol>
+<li>Choose <strong>Deploy</strong>, then <strong>New deployment</strong>. If it asks for a type, choose <strong>Web app</strong>.</li>
+<li>Check that it runs as <strong>Me</strong>, and that <strong>Anyone</strong> has access. Not "Anyone with Google account", which the dashboard can't use.</li>
+<li>Choose <strong>Deploy</strong>, then <strong>Authorize access</strong>. Google may warn that it hasn't verified the app. This is your own script, so choose <strong>Advanced</strong>, then go on to the project.</li>
+<li>Copy the <strong>Web app</strong> link. It ends in <strong>/exec</strong>.</li>
+</ol>
+<h2>3. Connect the dashboard</h2>
+<ol>
+<li>On the <a href="../">dashboard</a>, tap the pencil, then the gear on the calendar tile.</li>
+<li>Paste the link and choose <strong>Connect</strong>. Do this once in each browser you use.</li>
+</ol>
+<h2>To stop sharing</h2>
+<p>In the Apps Script project, choose <strong>Deploy</strong>, <strong>Manage deployments</strong>, then archive the deployment. The link stops working everywhere. To get a new link, make a new deployment.</p>
+<p><a href="../privacy/">Privacy policy</a></p>
+</main>
+<script>
+for (const [id, file] of [['script', 'script.js'], ['manifest', 'appsscript.json']]) {
+  const box = document.getElementById(id);
+  fetch(file).then(r => { if (!r.ok) throw new Error(); return r.text(); })
+    .then(text => { box.value = text; })
+    .catch(() => { box.value = "Couldn't load this. Reload the page to try again."; });
+}
+document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+  const box = document.getElementById(button.dataset.copy), label = button.textContent;
+  try {
+    await navigator.clipboard.writeText(box.value);
+    button.textContent = 'Copied';
+    setTimeout(() => { button.textContent = label; }, 2000);
+  } catch {
+    box.select();
+  }
+}));
+</script>
+</body>
+</html>
