@@ -22,6 +22,8 @@ li { margin: 6px 0; }
 <h2>Google Home data</h2>
 <p>With the owner's permission, the Android app reads the names, rooms and current state of Google Home devices, and sends commands when the owner uses a control. This happens through Google Play services on the device. The information is only used to show and control those devices on the dashboard. It isn't saved to a server, sold, shared or used for advertising.</p>
 <p>If the owner turns on control from the web version, device names and states and commands also travel between the tablet and that web page through two public relay servers, run by EMQX and HiveMQ. They are encrypted with a code that only the owner's devices have, so the relay servers can't read them. This is off until the owner turns it on.</p>
+<h2>Google Calendar data</h2>
+<p>With permission, the Android app reads upcoming events from the Google calendars that are synced to the device, to show them on the dashboard. It can't change them. If the web version is turned on, the next events also go to it over the encrypted link described above. They aren't saved to a server, sold, shared or used for advertising.</p>
 <h2>Spotify data</h2>
 <p>With permission, the dashboard reads what is playing, the available speakers and playlist names from Spotify, and sends playback commands to it. The sign-in is kept only on the device or in the browser that was used.</p>
 <h2>Weather</h2>
