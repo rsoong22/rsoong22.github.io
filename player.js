@@ -5,7 +5,7 @@
   const here = window.homedashPlayer = {
     name: iphone ? 'Dashboard on iPhone' : 'Dashboard in browser', hasVolume: !iphone, id: '', problem: '', needsTap: false,
   };
-  let player = null, started = false, playing = false, waiting = [];
+  let player = null, started = false, playing = false, waiting = [], leftAt = 0;
 
   here.start = askForToken => {
     if (started) return;
@@ -38,6 +38,16 @@
     if (token) all.forEach(give => give(token));
   };
 
+  // Spotify gives the page a new id each time it connects.
+  here.reconnect = () => {
+    if (!player) return;
+    here.id = '';
+    here.problem = '';
+    playing = false;
+    player.disconnect();
+    player.connect();
+  };
+
   // A phone only lets a page make a sound that began with a tap, so each tap gets the player ready for one.
   const tapped = () => {
     if (!player || playing) return;
@@ -46,8 +56,17 @@
   };
   for (const kind of ['touchend', 'click', 'keydown']) window.addEventListener(kind, tapped, true);
 
-  // A phone cuts the connection while the page is away.
+  // A phone cuts the connection while the page is away, and doesn't always say so. Music would then start nowhere.
+  const back = async () => {
+    const away = leftAt ? Date.now() - leftAt : 0;
+    leftAt = 0;
+    if (!player || (here.id && away < 10000)) return;
+    const state = await Promise.race([player.getCurrentState(), new Promise(done => setTimeout(done, 1000))]).catch(() => null);
+    if (state && !state.paused) return;
+    here.reconnect();
+  };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && player && !here.id) player.connect();
+    if (document.visibilityState === 'visible') back(); else leftAt = leftAt || Date.now();
   });
+  window.addEventListener('pageshow', e => { if (e.persisted) here.reconnect(); });
 })();
