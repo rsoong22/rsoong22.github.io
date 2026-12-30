@@ -27,6 +27,32 @@ body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-i
 <script src="config.js"></script>
 <script src="player.js"></script>
 <script>
+// A browser can take back the graphics memory, mostly while the page is in the background. The dashboard can't draw after
+// that and looks frozen, so load it again once it is on screen. Not more than twice a minute, in case it keeps happening.
+{
+  const getContext = HTMLCanvasElement.prototype.getContext, watched = new WeakSet(), PAUSE = 30000;
+  let lost = false;
+  const recover = () => {
+    if (!lost || document.visibilityState === 'hidden') return;
+    let last = 0;
+    try { last = Number(sessionStorage.getItem('homedash-recovered')) || 0; } catch (e) {}
+    const wait = last + PAUSE - Date.now();
+    if (wait > 0) { setTimeout(recover, Math.min(wait, PAUSE)); return; }
+    try { sessionStorage.setItem('homedash-recovered', Date.now()); } catch (e) {}
+    location.reload();
+  };
+  document.addEventListener('visibilitychange', recover);
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    const context = getContext.call(this, kind, ...rest);
+    if (context && /webgl/.test(kind) && !watched.has(this)) {
+      watched.add(this);
+      this.addEventListener('webglcontextlost', () => { if (this.isConnected) { lost = true; recover(); } });
+    }
+    return context;
+  };
+}
+</script>
+<script>
 {
   // The app needs a browser from late 2024 or newer (iOS 18.2 on iPhones).
   const say = text => { const e = document.getElementById('loading'); if (e) e.textContent = text; };
