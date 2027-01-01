@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Soundboard</title>
+<meta name="claude:search" content="A soundboard app with square photo pads on a bright yellow sampler. Record a sound with the microphone or import an audio or video file, trim it, add a photo and a name, and tap the pad to replay it. Sounds are saved between visits on one board that anyone with the link can play and add to. Also called a sampler, sound pad, audio buttons or voice memo board.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FFCB1F"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Soundboard">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&family=Unbounded:wght@800&display=swap">
+<style>
+/* A yellow hardware sampler: black rubber pads, one red record button. Same palette in both themes. */
+:root{--body:#ffcb1f;--deep:#eeb400;--ink:#17130a;--pad:#221d12;--rec:#e0260f;--paper:#fff6d6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--body);color:var(--ink);font:500 16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;min-height:44px;border-radius:12px;padding:0 16px;font-weight:700;background:var(--ink);color:#fff;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+h1,h2{font-family:Unbounded,Figtree,sans-serif;font-weight:800;line-height:1.05;margin:0}
+.quiet{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+main{max-width:1100px;margin:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(132px + env(safe-area-inset-bottom,0px))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{font-size:clamp(25px,6.4vw,42px)}
+#note{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--paper)}
+#inapp{margin:0 0 16px;padding:14px;border-radius:14px;background:var(--ink);color:#fff}#inapp p{margin:0 0 10px}#inapp .row{margin:0}
+#inapp button{background:var(--body);color:var(--ink)}#inapp #hide{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px #fff}#inapp :focus-visible{outline-color:#fff}
+.url{display:block;margin-top:10px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,42vw),1fr));gap:12px}
+@media(min-width:700px){#grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}}
+.pad{position:relative;aspect-ratio:1;border-radius:18px;background:var(--pad);box-shadow:0 5px 0 #0006;overflow:hidden;transition:transform .08s,box-shadow .08s}
+.pad:has(.hit:active),.pad.on{transform:translateY(4px);box-shadow:0 1px 0 #0006,0 0 0 4px var(--rec)}
+.pad img,.pad svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pad svg{padding:20% 12% 34%;fill:var(--body)}
+.hit{position:absolute;inset:0;width:100%;height:100%;border-radius:18px;background:linear-gradient(#0000 52%,#000c);display:flex;align-items:flex-end;padding:12px;text-align:left;font-size:17px;line-height:1.2}
+.hit:focus-visible{outline:4px solid #fff;outline-offset:-7px}
+.hit span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.more{position:absolute;top:6px;right:6px;width:44px;padding:0;background:#000a;border-radius:50%}
+.more:focus-visible{outline-color:#fff;outline-offset:-4px}
+.bar{position:absolute;left:0;bottom:0;height:6px;width:100%;background:var(--rec);transform:scaleX(0);transform-origin:left;pointer-events:none}
+.pad.wait .hit span::after{content:" (loading)"}
+.lock{position:absolute;top:10px;left:10px;padding:2px 10px;border-radius:12px;background:var(--body);color:var(--ink);font-size:14px;font-weight:700;pointer-events:none}
+.slot{aspect-ratio:1;border-radius:18px;background:var(--deep);box-shadow:inset 0 4px 0 #0002}
+#empty{margin:18px 0 0;max-width:36em}
+#dock{position:fixed;inset:auto 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:10px;background:var(--ink)}
+#dock button{min-height:56px;border-radius:28px}
+#rec{flex:0 1 320px;background:var(--rec);font-size:18px}
+#imp{flex:none;background:#fff;color:var(--ink)}
+#dock :focus-visible{outline-color:#fff}
+</style>
+<main>
+  <header><h1>Soundboard</h1><button id="stop" class="quiet" disabled>Stop all</button></header>
+  <p id="note" role="status">Loading your sounds…</p>
+  <section id="setup" hidden style="background:var(--paper);border-radius:14px;padding:14px;margin-bottom:16px"><b>Owner tools</b>
+    <label for="code" style="display:block;margin-top:8px">Owner code, to edit or delete any sound</label><input id="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;height:48px;border:2px solid var(--ink);border-radius:12px;padding:0 12px;background:#fff">
+    <div class="row"><button id="useCode">Use code</button><button id="bring" class="quiet">Bring over the 4 sounds from Claude</button></div><p id="setupSays" role="status" style="margin:10px 0 0"></p></section>
+  <div id="grid"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+  <p id="empty" hidden>No sounds yet. Tap Record, say something, then give it a photo. It lands here as a pad that anyone with this link can play.</p>
+</main>
+<div id="dock" hidden><button id="rec">Record a sound</button><button id="imp">Import</button></div>
+
+<style>
+dialog{width:min(520px,100vw);max-width:none;max-height:100dvh;border:0;border-radius:22px;padding:20px;background:var(--paper);color:var(--ink);overflow-y:auto}
+dialog::backdrop{background:#17130acc}
+@media(max-width:560px){dialog{margin:auto 0 0;width:100%;border-radius:22px 22px 0 0}}
+dialog h2{font-size:22px;margin-bottom:14px}
+#live{text-align:center}
+#clock{font:800 46px/1.1 Unbounded,sans-serif;font-variant-numeric:tabular-nums}
+#level{height:16px;border-radius:8px;background:#0002;overflow:hidden;margin:14px 0}
+#level i{display:block;height:100%;background:var(--rec);transform:scaleX(0);transform-origin:left}
+#done{width:100%;min-height:60px;background:var(--rec);font-size:18px}
+#wave{position:relative;height:104px;border-radius:14px;background:var(--pad)}
+#wave canvas{width:100%;height:100%;display:block;border-radius:14px}
+#wave input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;appearance:none;-webkit-appearance:none;pointer-events:none}
+#wave input::-webkit-slider-runnable-track{height:104px;background:none}
+#wave input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:24px;height:104px;border-radius:8px;background:var(--body);border:8px solid var(--body);box-shadow:inset 0 0 0 3px var(--ink);cursor:ew-resize}
+#wave input::-moz-range-track{height:104px;background:none}
+#wave input::-moz-range-thumb{pointer-events:auto;box-sizing:border-box;width:24px;height:104px;border-radius:8px;background:var(--body);border:8px solid var(--body);cursor:ew-resize}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.row>button{flex:1 1 auto}
+#len{margin:8px 0 0;font-variant-numeric:tabular-nums}
+#ph{width:96px;height:96px;flex:none;border-radius:16px;background:var(--pad) center/cover}
+.col{flex:1;display:grid;gap:8px}
+dialog label{display:block;font-weight:700;margin-top:16px}
+#name{display:block;width:100%;height:48px;margin-top:4px;border:2px solid var(--ink);border-radius:12px;padding:0 12px;background:#fff;font-weight:500}
+fieldset{border:0;margin:16px 0 0;padding:0}legend{font-weight:700;padding:0;margin-bottom:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+dialog .seg label{margin:0;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:12px;box-shadow:inset 0 0 0 2px var(--ink);cursor:pointer}
+.seg label:has(:checked){background:var(--body)}.seg input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}
+#save{background:var(--rec);min-height:52px}
+#err{margin:14px 0 0;padding:12px;border-radius:12px;background:#fff;color:#a31705}
+#more{border-top:2px solid #0002;margin-top:18px;padding-top:6px}
+#del.sure{background:var(--rec);color:#fff;box-shadow:none}
+</style>
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt">New sound</h2>
+  <section id="live">
+    <div id="clock">0:00</div>
+    <div id="level"><i></i></div>
+    <button id="done">Stop recording</button>
+  </section>
+  <section id="nomic">
+    <p id="why"></p>
+    <div class="row"><button id="pick" class="quiet">Film or choose a file</button><button id="retry" class="quiet">Try the mic again</button></div>
+  </section>
+  <section id="edit">
+    <div id="wave"><canvas></canvas>
+      <input type="range" id="t0" min="0" max="1000" aria-label="Trim start">
+      <input type="range" id="t1" min="0" max="1000" aria-label="Trim end"></div>
+    <p id="len"></p>
+    <div class="row"><button id="prev">Play</button><button id="again" class="quiet">Record again</button></div>
+    <div class="row"><div id="ph" role="img" aria-label="Pad photo"></div>
+      <div class="col"><button id="photo">Add a photo</button><button id="nophoto" class="quiet">Remove photo</button></div></div>
+    <label for="name">Name</label><input id="name" maxlength="40" autocomplete="off" placeholder="Dog bark, doorbell, catchphrase">
+  </section>
+  <p id="err" role="alert" hidden></p>
+  <div class="row"><button id="cancel" class="quiet">Cancel</button><button id="save">Save to board</button></div>
+  <div id="more">    <div class="row"><button id="dl" class="quiet">Download MP3</button><button id="del" class="quiet">Delete</button></div></div>
+</dialog>
+<input type="file" id="fa" accept="audio/*,video/*" hidden>
+<input type="file" id="fp" accept="image/*" hidden>
+
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), MAX=60, RATE=44100, LEAD=.025 /* MP3 encoder delay */;
+const note=t=>{$('note').hidden=!t;$('note').textContent=t||''};
+const fail=t=>{$('err').hidden=!t;$('err').textContent=t||''};
+const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>b.toString(36).padStart(2,'0')).join('');
+const fmt=s=>s.toFixed(1)+' s';
+let pads=[];
+/* ---------- storage: one free Firebase Realtime Database, over plain web requests ----------
+   pads/<id> what the board shows, audio/<id> and photo/<id> its media, keys/<id> a secret that only the browser that made
+   the pad knows. The database's own rules let anyone add a pad, and only that secret or the owner's code change one. */
+const DB='https://soundboard-560bb-default-rtdb.firebaseio.com';
+const box={get(k){try{return JSON.parse(localStorage.getItem('soundboard:'+k))}catch{return null}},set(k,v){try{localStorage.setItem('soundboard:'+k,JSON.stringify(v));return true}catch{return false}}};
+const secret=p=>(box.get('keys')||{})[p.id]||box.get('code');
+async function write(patch){let r;try{r=await fetch(DB+'/.json?print=silent',{method:'PATCH',body:JSON.stringify(patch)})}catch{throw{code:'unavailable'}}
+  if(!r.ok)throw{code:r.status===401||r.status===403||r.status===400?'refused':r.status===402||r.status===429||r.status===507?'quota_exceeded':'unavailable'}}
+const unlock=p=>({['unlock/'+p.id]:{k:secret(p),t:{'.sv':'timestamp'}}});
+/* Media never changes under the same version, so each browser downloads it once. */
+async function media(kind,p){
+  const key=location.origin+location.pathname+kind+'/'+p.id+'/'+p.v;let c=null;try{c=await caches.open('soundboard');const h=await c.match(key);if(h)return h.text()}catch{}
+  const r=await limit(fetch(`${DB}/${kind}/${encodeURIComponent(p.id)}.json`),15000);if(!r.ok)throw{code:'unavailable'};const t=await r.json();if(typeof t!=='string')throw Error('missing');
+  try{await c?.put(key,new Response(t))}catch{}return t}
+const bytes=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),photos=new Map();
+const photoUrl_=p=>{const k=p.id+'/'+p.v;if(!photos.has(k)){const j=media('photo',p).then(t=>URL.createObjectURL(new Blob([bytes(t)],{type:'image/jpeg'})));j.catch(()=>photos.delete(k));photos.set(k,j)}return photos.get(k)};
+
+/* ---------- audio ---------- */
+let ctx;
+const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}}; // iPhone: play even on silent
+/* Phones suspend or silently kill an audio engine while the page is in the background, and one made before a tap may never start.
+   So the engine is made only inside a tap (wake), and a dead or stale one is replaced, never trusted. */
+let born=0, stale=false;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stale=true});
+addEventListener('pageshow',e=>{if(e.persisted)stale=true});
+function wake(force){
+  const dead=ctx&&(force||(!live&&(ctx.state==='closed'||(ctx.state!=='running'&&performance.now()-born>800)||(stale&&!playing.size))));
+  if(dead){haltAll();try{ctx.close().catch(()=>{})}catch{}ctx=null}
+  if(!ctx){session('playback');ctx=new (window.AudioContext||window.webkitAudioContext)();born=performance.now();stale=false}
+  if(ctx.state!=='running')ctx.resume().catch(()=>{});
+  return ctx}
+const decode=b=>new OfflineAudioContext(1,1,RATE).decodeAudioData(b); // needs no tap, unlike the live engine
+const limit=(p,ms)=>{let t;return Promise.race([p,new Promise((_,n)=>{t=setTimeout(()=>n(Error('timeout')),ms)})]).finally(()=>clearTimeout(t))};
+const buffers=new Map(), playing=new Map();
+
+const peaks=(b,a,z,n)=>{const d=b.getChannelData(0),s=a*b.sampleRate|0,w=(z-a)*b.sampleRate/n,o=[];
+  for(let i=0;i<n;i++){let m=0;for(let j=s+i*w|0,e=Math.min(d.length,s+(i+1)*w|0);j<e;j+=4)m=Math.max(m,Math.abs(d[j]));o.push(m)}
+  const top=Math.max(.001,...o);return o.map(v=>Math.round(v/top*100))};
+
+async function toMono(buf,a=0,z=buf.duration){
+  const o=new OfflineAudioContext(1,Math.max(1,Math.ceil((z-a)*RATE)),RATE),s=o.createBufferSource();
+  s.buffer=buf;s.connect(o.destination);s.start(0,a,z-a);return o.startRendering()}
+
+async function encode(buf,a,z){
+  const d=(await toMono(buf,a,z)).getChannelData(0);let top=0;for(const v of d)top=Math.max(top,Math.abs(v));
+  const g=Math.min(8,.92/Math.max(top,.001)),fade=Math.min(220,d.length>>1),pcm=new Int16Array(d.length);
+  for(let i=0;i<d.length;i++)pcm[i]=32767*Math.max(-1,Math.min(1,d[i]*g*Math.min(1,i/fade,(d.length-i)/fade)));
+  const enc=new lamejs.Mp3Encoder(1,RATE,96),out=[];
+  for(let i=0;i<pcm.length;i+=1152*40){
+    for(let j=i;j<Math.min(pcm.length,i+1152*40);j+=1152){const p=enc.encodeBuffer(pcm.subarray(j,j+1152));if(p.length)out.push(new Uint8Array(p))}
+    await new Promise(r=>setTimeout(r))}
+  const p=enc.flush();if(p.length)out.push(new Uint8Array(p));
+  return new Uint8Array(await new Blob(out).arrayBuffer())}
+
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+const retry=async f=>{try{return await f()}catch(e){if(e?.code!=='unavailable'&&e?.code!=='resource_exhausted')throw e;await new Promise(r=>setTimeout(r,900+Math.random()*900));return f()}};
+
+const readClip=async p=>bytes(await media('audio',p));
+function load(p){
+  if(!buffers.has((p.id+p.v))){const j=readClip(p).then(u=>limit(decode(u.buffer),8000));j.catch(()=>{if(buffers.get((p.id+p.v))===j)buffers.delete((p.id+p.v))});buffers.set((p.id+p.v),j)}
+  return buffers.get((p.id+p.v))}
+const halt=id=>{const v=playing.get(id);if(!v)return;playing.delete(id);v.src.onended=null;try{v.src.stop()}catch{}paint(id)};
+const haltAll=()=>[...playing.keys()].forEach(halt);
+function start(id,buf,from,len,again){
+  halt(id);const c=ctx||wake(),src=c.createBufferSource();src.buffer=buf;src.connect(c.destination);
+  const v={src,t:c.currentTime,len};playing.set(id,v);
+  src.onended=()=>{if(playing.get(id)===v){playing.delete(id);paint(id)}};src.start(0,from,len);paint(id);
+  setTimeout(()=>{ // the clock must be moving, or nothing is audible: rebuild the engine and play once more
+    if(playing.get(id)!==v||c.currentTime>v.t)return;
+    if(again){halt(id);note('The sound did not start. Tap the pad once more.');return}
+    wake(true);start(id,buf,from,len,true)},450);
+  if(playing.size===1)requestAnimationFrame(tick)}
+function paint(id){
+  $('stop').disabled=!playing.size;
+  if(id==='preview'){$('prev').textContent=playing.has(id)?'Stop':'Play';if(buf)drawWave();return}
+  const e=$('grid').querySelector(`[data-id="${id}"]`);if(!e)return;
+  e.classList.toggle('on',playing.has(id));if(!playing.has(id))e.querySelector('.bar').style.transform=''}
+function tick(){
+  for(const[id,v]of playing){const f=Math.min(1,(ctx.currentTime-v.t)/v.len);
+    if(id==='preview')drawWave(f);else{const b=$('grid').querySelector(`[data-id="${id}"] .bar`);if(b)b.style.transform=`scaleX(${f})`}}
+  if(playing.size)requestAnimationFrame(tick)}
+
+const waiting=new Set();
+async function hit(p){
+  wake();if(playing.has(p.id))return halt(p.id);if(waiting.has(p.id))return;waiting.add(p.id);
+  const mark=on=>$('grid').querySelector(`[data-id="${p.id}"]`)?.classList.toggle('wait',on);mark(true);
+  try{let b;
+    try{b=await limit(load(p),3000)}catch{buffers.delete((p.id+p.v));b=await load(p)} // a stalled load gets a fresh one
+    note('');start(p.id,b,LEAD,Math.max(.05,b.duration-LEAD))}
+  catch{note('That sound would not load. Check your connection and tap it again.')}
+  waiting.delete(p.id);mark(false)}
+
+/* ---------- board ---------- */
+const NS='http://www.w3.org/2000/svg';
+function render(){
+  const g=$('grid'),f=document.activeElement,was=f?.closest?.('.pad')?.dataset.id,cls=f?.className;g.textContent='';
+  for(const p of pads){
+    const d=document.createElement('div');d.className='pad';d.dataset.id=p.id;
+    if(p.photo){const i=new Image();i.alt='';photoUrl_(p).then(u=>i.src=u,()=>{});d.append(i)}
+    else{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 100 60');s.setAttribute('preserveAspectRatio','none');s.setAttribute('aria-hidden','true');
+      const w=Array.isArray(p.wave)?p.wave:[];w.forEach((v,i)=>{const h=Math.max(3,(+v||0)*.6),r=document.createElementNS(NS,'rect');
+        for(const[k,x]of Object.entries({x:i*100/w.length,y:30-h/2,width:60/w.length,height:h}))r.setAttribute(k,x);s.append(r)});d.append(s)}
+    const h=document.createElement('button');h.className='hit';const n=document.createElement('span');n.textContent=p.name||'Untitled';h.append(n);h.onclick=()=>hit(p);
+    const m=document.createElement('button');m.className='more';m.setAttribute('aria-label','Edit '+(p.name||'Untitled'));
+    m.innerHTML='<svg viewBox="0 0 24 24" style="position:static;width:22px;height:22px;padding:0;fill:#fff;vertical-align:middle" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
+    m.onclick=()=>openPad(p);
+    const b=document.createElement('i');b.className='bar';d.append(h);if(secret(p))d.append(m);d.append(b);
+    g.append(d);paint(p.id);if(p.id===was)d.querySelector('.'+cls)?.focus({preventScroll:true})}
+  for(let i=pads.length;i<4;i++){const s=document.createElement('div');s.className='slot';g.append(s)}
+  $('empty').hidden=!!pads.length}
+
+let warming=false;
+async function warm(){if(warming)return;warming=true; // fetch ahead so taps are instant
+  for(const p of pads.slice(0,40))if(!buffers.has((p.id+p.v)))try{await load(p)}catch{}
+  warming=false}
+
+/* ---------- editor ---------- */
+let cur=null, buf=null, changed=false, photoBlob=null, photoGone=false, photoUrl='', busy=false, live=null, token=0;
+const show=m=>{for(const s of['live','nomic','edit'])$(s).hidden=s!==m;$('save').hidden=m!=='edit';$('more').hidden=!(m==='edit'&&cur&&!changed)};
+function setPhoto(url){photoUrl=url;$('ph').style.backgroundImage=url?`url("${url}")`:'';$('photo').textContent=url?'Change photo':'Add a photo';$('nophoto').hidden=!url}
+function begin(p){
+  haltAll();cur=p;buf=null;changed=false;photoBlob=null;photoGone=false;fail('');
+  $('dt').textContent=p?'Edit sound':'New sound';$('name').value=p?.name||'';$('save').textContent=p?'Save changes':'Save to board';
+  $('del').className='quiet';$('del').textContent='Delete';setPhoto('');if(p?.photo)photoUrl_(p).then(u=>{if(cur===p&&!photoBlob&&!photoGone)setPhoto(u)},()=>{});
+  if(!$('dlg').open)$('dlg').showModal()}
+function close(){token++;stopMic(true);halt('preview');if(photoBlob)URL.revokeObjectURL(photoUrl);buf=null;cur=null;$('dlg').close()}
+
+async function openPad(p){begin(p);show('edit');const t=token;$('len').textContent='Loading…';$('prev').disabled=true;drawWave();
+  try{const b=await load(p);if(t!==token||cur!==p||changed)return;setBuf(b,false)}catch{if(t===token)fail('The sound would not load. You can still rename it or change the photo.')}}
+
+function setBuf(b,isNew){
+  buf=b;changed=isNew;let a=isNew?0:LEAD,z=b.duration;
+  if(isNew){ // start the trim handles where the sound actually is
+    const n=Math.max(1,Math.ceil(z/.02)),k=peaks(b,0,z,n),i=k.findIndex(v=>v>8);let j=n-1;while(j>i&&k[j]<=8)j--;
+    if(i>=0){a=Math.max(0,i*z/n-.06);z=Math.min(z,(j+1)*z/n+.15)}z=Math.min(z,a+MAX)}
+  $('t0').value=Math.floor(a/b.duration*1000);$('t1').value=Math.ceil(z/b.duration*1000);$('prev').disabled=false;show('edit');lens()}
+const range=()=>{const d=buf.duration;return[$('t0').value/1000*d,Math.min(d,$('t1').value/1000*d)]};
+function lens(){const[a,z]=range();$('len').textContent=fmt(z-a)+(z-a>MAX+.5?`, the limit is ${MAX} s, so drag the handles in`:', drag the yellow handles to trim');drawWave()}
+let shape=null,shapeOf=null;
+function drawWave(f){
+  const c=$('wave').firstElementChild,w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1;if(!w)return;
+  if(c.width!==Math.round(w*r)){c.width=Math.round(w*r);c.height=Math.round(h*r);shapeOf=null}
+  const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);if(!buf)return;
+  const n=w/5|0;if(shapeOf!==buf){shape=peaks(buf,0,buf.duration,n);shapeOf=buf}
+  const a=$('t0').value/1000,z=$('t1').value/1000;
+  shape.forEach((v,i)=>{const q=i/n,b=Math.max(3,v/100*(h-24));x.fillStyle=q<a||q>z?'#6b6048':f!=null&&q<a+(z-a)*f?'#ff5a3c':'#fff';x.fillRect(i*5+1,(h-b)/2,3,b)})}
+for(const[i,o,s]of[['t0','t1',-1],['t1','t0',1]])$(i).oninput=()=>{
+  if(!buf)return;if(s*($(i).value-$(o).value)<20)$(i).value=+$(o).value+s*20;halt('preview');changed=true;$('more').hidden=true;lens()};
+$('prev').onclick=()=>{if(playing.has('preview'))return halt('preview');wake();const[a,z]=range();start('preview',buf,a,z-a)};
+
+/* recording */
+async function record(){
+  halt('preview');fail('');const t=++token;show('live');$('clock').textContent='0:00';$('done').disabled=true;$('done').textContent='Waiting for the mic…';
+  const c=wake();let st;
+  try{session('play-and-record');
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('none');
+    st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){session('playback');if(t!==token)return;
+    $('why').textContent=e.name==='NotFoundError'?'No microphone was found on this device. You can use a file instead.'
+      :'The mic was not allowed. If you just allowed it, try again. If not, check the microphone permission for this site in your browser. If you opened this inside another app, open it in Safari or Chrome. Or film a quick video here, and only its sound is kept.';
+    return show('nomic')}
+  if(t!==token)return st.getTracks().forEach(x=>x.stop());
+  const mr=new MediaRecorder(st),bits=[],an=c.createAnalyser(),node=c.createMediaStreamSource(st),d=new Float32Array(an.fftSize=1024);node.connect(an);
+  const me=live={st,mr,node,t0:performance.now(),drop:false};
+  mr.ondataavailable=e=>e.data.size&&bits.push(e.data);
+  mr.onstop=async()=>{st.getTracks().forEach(x=>x.stop());node.disconnect();session('playback');stale=true;if(live===me)live=null;if(me.drop||t!==token)return;
+    await take(new Blob(bits,{type:mr.mimeType}),t)};
+  mr.start();$('done').disabled=false;$('done').textContent='Stop recording';
+  const meter=()=>{if(live!==me||mr.state!=='recording')return;an.getFloatTimeDomainData(d);let m=0;for(const v of d)m=Math.max(m,Math.abs(v));
+    $('level').firstElementChild.style.transform=`scaleX(${Math.min(1,Math.sqrt(m))})`;
+    const s=(performance.now()-me.t0)/1000;$('clock').textContent=(s/60|0)+':'+String(s%60|0).padStart(2,'0');
+    if(s>=MAX)return stopMic();requestAnimationFrame(meter)};meter()}
+function stopMic(drop){if(!live)return;live.drop=!!drop;if(live.mr.state!=='inactive')live.mr.stop()}
+async function take(blob,t){
+  const was=buf;
+  try{const raw=await decode(await blob.arrayBuffer());if(t!==token)return;
+    const b=await toMono(raw,0,Math.min(raw.duration,600));if(t!==token)return;if(b.duration<.1)throw Error('short');setBuf(b,true)}
+  catch{if(t!==token)return;if(was)show('edit');else{$('why').textContent='No usable sound came out of that. Try recording again, or choose another file.';show('nomic')}
+    if(was)fail('No usable sound came out of that, so the previous one is still here.')}}
+$('rec').onclick=()=>{begin(null);record()};
+$('again').onclick=$('retry').onclick=()=>{record()};
+$('done').onclick=()=>{$('done').disabled=true;stopMic()};
+$('imp').onclick=()=>{begin(null);$('dlg').close();$('fa').click()};
+$('pick').onclick=()=>$('fa').click();
+$('fa').onchange=()=>{const f=$('fa').files[0];$('fa').value='';if(!f)return;
+  if(!$('dlg').open)begin(null);show('live');$('clock').textContent='…';$('done').disabled=true;$('done').textContent='Reading the sound';take(f,++token)};
+
+/* photo: square, 480 px, JPEG */
+$('photo').onclick=()=>$('fp').click();
+$('fp').onchange=async()=>{const f=$('fp').files[0];$('fp').value='';if(!f)return;const u=URL.createObjectURL(f),t=token;
+  try{const i=new Image();i.src=u;await i.decode();const s=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement('canvas');c.width=c.height=Math.min(480,s);
+    c.getContext('2d').drawImage(i,(i.naturalWidth-s)/2,(i.naturalHeight-s)/2,s,s,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));if(!b)throw 0;if(t!==token||!$('dlg').open)return;
+    if(photoBlob)URL.revokeObjectURL(photoUrl);photoBlob=b;photoGone=false;setPhoto(URL.createObjectURL(b));fail('')}
+  catch{fail('That photo could not be read. Try a JPEG or PNG.')}finally{URL.revokeObjectURL(u)}};
+$('nophoto').onclick=()=>{if(photoBlob)URL.revokeObjectURL(photoUrl);photoBlob=null;photoGone=true;setPhoto('')};
+
+/* save: audio first, then the pad that points to it, then clean up what it replaced */
+const why=e=>e?.code==='quota_exceeded'?'The board has reached its free limit for now. Try again later.':e?.code==='refused'?'The board would not accept that. Reload the page and try again.':'It did not save. Check your connection. Your sound is still here, so try again.';
+const lock=b=>{busy=b;for(const i of['save','cancel','photo','nophoto','again','prev','del','dl','t0','t1','name'])$(i).disabled=b};
+$('save').onclick=async()=>{
+  if(busy)return;if(!DB)return fail('Saving is not switched on yet.');
+  const p=cur&&pads.find(x=>x.id===cur.id); // the latest copy: the owner may have changed it meanwhile
+  if(cur&&!p)return fail('This pad was deleted while you were editing. Cancel, then record it again.');
+  if(changed){const[a,z]=range();if(z-a>MAX+.5)return fail(`Trim it to ${MAX} seconds or less first.`)}
+  halt('preview');fail('');lock(true);$('save').textContent='Saving…';
+  try{
+    const id=p?p.id:rid(),out={name:$('name').value.trim()||p?.name||'Sound '+(pads.length+1),order:p?p.order:Date.now(),secs:p?.secs||0,wave:p?.wave||[],v:p?.v||1,photo:!!p?.photo},patch={};
+    if(changed){const[a,z]=range();patch['audio/'+id]=b64(await encode(buf,a,z));out.secs=+(z-a).toFixed(2);out.wave=peaks(buf,a,z,24)}
+    if(photoBlob){patch['photo/'+id]=b64(new Uint8Array(await photoBlob.arrayBuffer()));out.photo=true}else if(photoGone&&p?.photo){patch['photo/'+id]=null;out.photo=false}
+    if(p){if(Object.keys(patch).length)out.v=p.v+1;Object.assign(patch,unlock(p))}
+    else{const k=rid()+rid();patch['keys/'+id]=k;box.set('keys',{...box.get('keys'),[id]:k})} // kept first, so a lost answer can't orphan the pad
+    patch['pads/'+id]=out;await write(patch);lock(false);close()}
+  catch(e){lock(false);$('save').textContent=p?'Save changes':'Save to board';fail(why(e))}};
+$('cancel').onclick=close;
+$('dlg').addEventListener('cancel',e=>{e.preventDefault();if(!busy)close()});
+
+$('del').onclick=async()=>{const b=$('del');if(!b.classList.contains('sure')){b.className='sure';b.textContent='Tap again to delete for everyone';return}
+  const p=cur;lock(true);try{await write({...unlock(p),['pads/'+p.id]:null,['audio/'+p.id]:null,['photo/'+p.id]:null,['keys/'+p.id]:null});buffers.delete(p.id+p.v);lock(false);close()}
+  catch(e){lock(false);fail(e?.code==='refused'?'That was not allowed. Only the person who added a sound, or the owner, can delete it.':'It was not deleted. Try again.')}};
+$('dl').onclick=async()=>{const p=cur;try{const u=await readClip(p),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'audio/mpeg'}));a.download=((p.name||'sound').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sound')+'.mp3';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}catch{fail('The download did not go through.')}};
+$('stop').onclick=haltAll;
+addEventListener('keydown',e=>{if($('dlg').open||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const p=/^[1-9]$/.test(e.key)&&pads[e.key-1];if(p)hit(p)});
+addEventListener('resize',()=>$('dlg').open&&drawWave());
+
+/* ---------- boot ---------- */
+{
+  $('dock').hidden=!DB;
+  let tree={};
+  const clean=(id,d)=>({id,name:String(d.name??''),order:+d.order||0,secs:+d.secs||0,v:+d.v||1,photo:d.photo===true,wave:Object.values(d.wave||{}).map(Number)});
+  const redraw=()=>{pads=Object.entries(tree).filter(([,d])=>d&&typeof d==='object').map(([i,d])=>clean(i,d)).sort((a,b)=>b.order-a.order||(a.id<b.id?-1:1));
+    for(const i of[...playing.keys()])if(i!=='preview'&&!pads.some(p=>p.id===i))halt(i);render();warm()};
+  const put=(path,data)=>{const k=path.split('/').filter(Boolean);if(!k.length){tree=data||{};return}let o=tree;for(const x of k.slice(0,-1))o=o[x]=o[x]&&typeof o[x]==='object'?o[x]:{};if(data===null)delete o[k.at(-1)];else o[k.at(-1)]=data};
+  if(!DB){render();note('This board is almost ready. Its storage is not connected yet.')}
+  else{
+    let slow=setTimeout(()=>note('The sounds are taking a while to load. Check your connection.'),10000);
+    const es=new EventSource(DB+'/pads.json'),ok=()=>{clearTimeout(slow);slow=0;note('')};
+    es.addEventListener('put',e=>{const m=JSON.parse(e.data);put(m.path,m.data);ok();redraw()});
+    es.addEventListener('patch',e=>{const m=JSON.parse(e.data);for(const[k,v]of Object.entries(m.data||{}))put(m.path+'/'+k,v);ok();redraw()});
+    es.addEventListener('keep-alive',ok);
+    es.onerror=()=>{slow=slow||setTimeout(()=>note('The connection was lost. New sounds may not show until it is back.'),8000)}}
+  const tools=()=>$('setup').hidden=location.hash!=='#setup';tools();addEventListener('hashchange',tools);
+  $('useCode').onclick=()=>{const c=$('code').value.trim();box.set('code',c||null);$('code').value='';$('setupSays').textContent=c?'Saved on this device. Every pad now has an edit button. A wrong code only shows when you try to change something.':'Code removed from this device.';render()};
+  $('bring').onclick=async()=>{const b=$('bring');b.disabled=true;$('setupSays').textContent='Copying…';
+    try{const all=await(await fetch('starter.json')).json(),keys={...box.get('keys')};let n=0;
+      for(const{audio,...p}of all){if(tree[p.id])continue;const k=rid()+rid(),{id,...d}=p;keys[id]=k;box.set('keys',keys);await write({['pads/'+id]:{...d,v:1,photo:false},['audio/'+id]:audio,['keys/'+id]:k});n++}
+      $('setupSays').textContent=n?`Done. ${n} sounds are on the board.`:'They are already on the board.'}
+    catch(e){$('setupSays').textContent=why(e)}b.disabled=false};
+}
+}
+</script>
+</body>
+</html>

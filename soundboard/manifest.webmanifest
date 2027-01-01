@@ -1,0 +1,16 @@
+{
+  "name": "Soundboard",
+  "short_name": "Soundboard",
+  "start_url": "/soundboard/",
+  "scope": "/soundboard/",
+  "display": "standalone",
+  "background_color": "#FFCB1F",
+  "theme_color": "#FFCB1F",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
