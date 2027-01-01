@@ -2,6 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// Power hour signs people in to Spotify through this address, the one Spotify knows. Send them straight back to it.
+if ((new URLSearchParams(location.search).get('state') || '').startsWith('powerhour.')) {
+  document.documentElement.style.display = 'none';
+  location.replace('/power-hour/' + location.search);
+}
+</script>
 <title>Home Dashboard</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#030A11">
