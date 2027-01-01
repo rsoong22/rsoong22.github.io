@@ -1,0 +1,10 @@
+{
+  "name": "Power hour",
+  "short_name": "Power hour",
+  "start_url": "/power-hour/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFB726",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
