@@ -117,7 +117,11 @@ select{width:100%;height:50px;border:2px solid var(--ink);border-radius:14px;pad
 
 <script>
 {
-const $=i=>document.getElementById(i),sleep=t=>new Promise(r=>setTimeout(r,t));
+const $=i=>document.getElementById(i);
+/* A locked phone slows or stops a page's timers. So every wait here ends at a time on the clock, and anything still alive
+   may notice that it has passed: a timer, a worker, or the quiet loop below, which reports back as it plays. */
+const waits=new Set(),sleep=t=>new Promise(r=>{waits.add({at:Date.now()+t,r});setTimeout(beat,t+1)});
+function beat(){const now=Date.now();for(const w of[...waits])if(w.at<=now){waits.delete(w);w.r()}if(booted&&g?.since)tick()}
 const DEMO=location.hostname!=='rsoong22.github.io'||/[?&]demo/.test(location.search);
 const keep={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -254,7 +258,7 @@ function hold(where){
   if(!quietLoop){const n=80000,v=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
     w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
     for(let i=0;i<n;i++)v.setInt16(44+i*2,i%2?2:-2,true);
-    quietLoop=new Audio(URL.createObjectURL(new Blob([v.buffer],{type:'audio/wav'})));quietLoop.loop=true}
+    quietLoop=new Audio(URL.createObjectURL(new Blob([v.buffer],{type:'audio/wav'})));quietLoop.loop=true;quietLoop.ontimeupdate=beat}
   quietLoop.play().catch(()=>{});
   try{const m=navigator.mediaSession;m.setActionHandler('pause',()=>{if(g?.since)$('pause').click()});m.setActionHandler('play',()=>{if(g&&!g.since)$('pause').click()})}catch{}}
 const release=()=>quietLoop?.pause();
@@ -378,7 +382,10 @@ function open(){
   $('ticks').replaceChildren(...Array.from({length:g.n},()=>document.createElement('i')));
   if(!$('beer').children.length)for(let i=0;i<14;i++){const b=document.createElement('b'),z=5+Math.random()*9;b.style.cssText=`left:${Math.random()*98}%;width:${z}px;height:${z}px;animation-duration:${5+Math.random()*7}s;animation-delay:-${Math.random()*9}s`;$('beer').append(b)}
   paint()}
-function run(){g.since=Date.now();store();clearInterval(timer);timer=setInterval(tick,100);$('pause').textContent='Pause';stayOn(true);tick()}
+let pulse=null;
+function keepTime(){if(pulse)return;try{const u=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),200)']));pulse=new Worker(u);URL.revokeObjectURL(u);
+  pulse.onmessage=()=>{if(!g?.since){pulse?.terminate();pulse=null}else beat()}}catch{}}
+function run(){keepTime();g.since=Date.now();store();clearInterval(timer);timer=setInterval(tick,100);$('pause').textContent='Pause';stayOn(true);tick()}
 async function stayOn(on){try{if(on){if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}else{await lock?.release();lock=null}}catch{}}
 let callEnds=0;
 function paint(){
