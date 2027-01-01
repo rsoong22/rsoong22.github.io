@@ -171,6 +171,7 @@ async function fillSpeakers(){
   try{names=((await api('GET','/me/player/devices'))?.devices||[]).filter(d=>d.id&&!d.is_restricted&&d.name!==page()?.name&&!/^Dashboard (on iPhone|in browser)$/.test(d.name)).map(d=>{kinds[d.name]=d.type;return d.name})}catch{}
   const all=[...(canPlayHere()?[['here','This device']]:[]),...[...new Set(names)].map(n=>[n,n])];
   if(want!=='here'&&!all.some(a=>a[0]===want))all.push([want,want+' (not seen right now)']);
+  keep.set('power-hour:kinds',JSON.stringify(kinds));
   sel.replaceChildren(...all.map(([v,t])=>new Option(t,v)));if(all.some(a=>a[0]===want))sel.value=want;ready()}
 
 /* ---------- music ---------- */
@@ -225,9 +226,13 @@ function ready(){$('start').disabled=busy||!picked||!signedIn()||!$('where').val
    A phone freezes a page once it locks, unless the page is playing sound. When the music is on another speaker, this plays
    a near-silent loop here so that the songs keep changing. Not when the speaker is a phone's Spotify app: it might be this
    phone, and the loop would stop its music. */
-let quietLoop=null,kinds={};
+let quietLoop=null,kinds={};try{kinds=JSON.parse(keep.get('power-hour:kinds')||'{}')}catch{}
+const mode=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}};
 function hold(where){
-  if(where==='here'||/Smartphone|Tablet/.test(kinds[where]||''))return;
+  if(where==='here')return mode('playback');
+  // A phone's Spotify app, or something not known well enough: mix with its music instead of taking over from it.
+  if(!kinds[where]||/Smartphone|Tablet/.test(kinds[where]))return mode('ambient');
+  mode('playback');
   if(!quietLoop){const n=80000,v=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
     w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
     for(let i=0;i<n;i++)v.setInt16(44+i*2,i%2?2:-2,true);
@@ -274,9 +279,28 @@ const ahead=r=>{for(const s of g?.songs?.slice(r+1,r+4)||[])spot(s)}; // looked 
 function warn(t){$('warn').hidden=!t;$('warn').textContent=t||''}
 function showSong(s){lockScreen(s);$('song').style.visibility=s?'':'hidden';if(!s)return;$('song').children[0].style.backgroundImage=cover(s.img);$('song').querySelector('b').textContent=s.name;$('song').querySelector('span').textContent=s.by}
 
+/* Spotify can say yes and then stay silent, play on another speaker, or ignore where to start. So look, and put it right. */
+async function listen(me,at,since){
+  if(DEMO)return;
+  const gone=()=>me!==job||!g;
+  for(let go=0;go<3;go++){
+    await sleep(go?2200:1800);if(gone())return;
+    if(g.where==='here'&&page()?.needsTap){warn('Tap anywhere to start the music');
+      while(!gone()&&page()?.needsTap)await sleep(400);if(!gone())warn('');continue}
+    let p;try{p=await api('GET','/me/player')}catch{return}
+    if(gone())return;
+    const right=!p?.device?.id||p.device.id===g.id;
+    if(p?.is_playing&&right){
+      warn(p.device?.volume_percent===0?'The volume on that speaker is at 0. Turn it up.':'');
+      const want=at==null?0:at+Date.now()-since;
+      if(at>8000&&p.progress_ms<at-5000&&p.item?.duration_ms>want+3000)await api('PUT','/me/player/seek',{device_id:g.id,position_ms:String(want)}).catch(()=>{});
+      return}
+    if(go===2)return warn('Spotify says nothing is playing. Check the speaker, or tap Skip song.');
+    try{if(right)await api('PUT','/me/player/play',{device_id:g.id});else await api('PUT','/me/player',null,{device_ids:[g.id],play:true})}catch{}}}
+
 /* Starts the music of round r, [into] ms late. Tries again, because speakers doze off. Newer calls replace older ones. */
 async function playRound(r,into=0,fresh=false){
-  const me=++job,s=g.songs?.[r];if(s)showSong(s);let last;
+  const me=++job,s=g.songs?.[r];if(s)showSong(s);let last,at=null;
   const from=s?await spot(s):0;if(me!==job||!g)return false;ahead(r);
   for(let go=0;go<3;go++){
     if(me!==job||!g)return false;
@@ -284,15 +308,15 @@ async function playRound(r,into=0,fresh=false){
       if(!g.id||go)g.id=await speakerId(g.where);
       if(me!==job||!g)return false;
       const on={device_id:g.id};
-      if(s)await api('PUT','/me/player/play',on,{uris:g.songs.slice(r,r+20).map(x=>x.uri),position_ms:Math.round(from*1000+(into>1500?into:0))});
+      if(s)await api('PUT','/me/player/play',on,{uris:g.songs.slice(r,r+20).map(x=>x.uri),position_ms:at=Math.round(from*1000+(into>1500?into:0))});
       else{
         if(fresh)await api('PUT','/me/player/play',on,{context_uri:g.uri});else await api('POST','/me/player/next',on);
         await sleep(900);if(me!==job||!g)return false;
         const p=await api('GET','/me/player').catch(()=>null),t=song(p?.item);if(me!==job||!g)return false;
         if(t){showSong(t);g.now=t}
-        if(t){const at=await spot(t);if(me!==job||!g)return false;await api('PUT','/me/player/seek',{...on,position_ms:String(Math.round(at*1000))}).catch(()=>{})}}
+        if(t){const to=await spot(t);if(me!==job||!g)return false;await api('PUT','/me/player/seek',{...on,position_ms:String(at=Math.round(to*1000))}).catch(()=>{})}}
       if(me!==job||!g)return false;
-      warn('');if(g.where==='here')setTimeout(()=>{if(me===job&&page()?.needsTap)warn('Tap anywhere to start the music')},1500);return true}
+      warn('');listen(me,at,Date.now());return true}
     catch(e){last=e;if(e?.out||e?.text||e?.reason==='PREMIUM_REQUIRED'||e?.status===429)break;
       if(g?.where==='here'&&e?.status===404)page()?.reconnect();await sleep(900)}}
   if(me===job&&g)warn(why(last));
