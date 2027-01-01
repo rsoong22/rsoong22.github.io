@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Soundboard</title>
-<meta name="claude:search" content="A soundboard app with square photo pads on a bright yellow sampler. Record a sound with the microphone or import an audio or video file, trim it, add a photo and a name, and tap the pad to replay it. Sounds are saved between visits on one board that anyone with the link can play and add to. Also called a sampler, sound pad, audio buttons or voice memo board.">
+<meta name="claude:search" content="A soundboard app with square photo pads on a bright yellow sampler. Record a sound with the microphone, trim it, add a photo and a name, and tap the pad to replay it. Sounds are saved between visits on one board that anyone with the link can play and add to. Also called a sampler, sound pad, audio buttons or voice memo board.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FFCB1F"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Soundboard">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
@@ -53,11 +53,10 @@ h1{font-size:clamp(25px,6.4vw,42px)}
 #dock{position:fixed;inset:auto 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:10px;background:var(--ink)}
 #dock button{min-height:56px;border-radius:28px}
 #rec{flex:0 1 320px;background:var(--rec);font-size:18px}
-#imp{flex:none;background:#fff;color:var(--ink)}
 #dock :focus-visible{outline-color:#fff}
 </style>
 <main>
-  <header><h1>Soundboard</h1><button id="stop" class="quiet" disabled>Stop all</button></header>
+  <header><h1>Soundboard</h1></header>
   <p id="note" role="status">Loading your sounds…</p>
   <section id="setup" hidden style="background:var(--paper);border-radius:14px;padding:14px;margin-bottom:16px"><b>Owner tools</b>
     <label for="code" style="display:block;margin-top:8px">Owner code, to edit or delete any sound</label><input id="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;height:48px;border:2px solid var(--ink);border-radius:12px;padding:0 12px;background:#fff">
@@ -65,7 +64,7 @@ h1{font-size:clamp(25px,6.4vw,42px)}
   <div id="grid"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
   <p id="empty" hidden>No sounds yet. Tap Record, say something, then give it a photo. It lands here as a pad that anyone with this link can play.</p>
 </main>
-<div id="dock" hidden><button id="rec">Record a sound</button><button id="imp">Import</button></div>
+<div id="dock" hidden><button id="rec">Record a sound</button></div>
 
 <style>
 dialog{width:min(520px,100vw);max-width:none;max-height:100dvh;border:0;border-radius:22px;padding:20px;background:var(--paper);color:var(--ink);overflow-y:auto}
@@ -210,7 +209,6 @@ function start(id,buf,from,len,again){
     wake(true);start(id,buf,from,len,true)},450);
   if(playing.size===1)requestAnimationFrame(tick)}
 function paint(id){
-  $('stop').disabled=!playing.size;
   if(id==='preview'){$('prev').textContent=playing.has(id)?'Stop':'Play';if(buf)drawWave();return}
   const e=$('grid').querySelector(`[data-id="${id}"]`);if(!e)return;
   e.classList.toggle('on',playing.has(id));if(!playing.has(id))e.querySelector('.bar').style.transform=''}
@@ -319,7 +317,6 @@ async function take(blob,t){
 $('rec').onclick=()=>{begin(null);record()};
 $('again').onclick=$('retry').onclick=()=>{record()};
 $('done').onclick=()=>{$('done').disabled=true;stopMic()};
-$('imp').onclick=()=>{begin(null);$('dlg').close();$('fa').click()};
 $('pick').onclick=()=>$('fa').click();
 $('fa').onchange=()=>{const f=$('fa').files[0];$('fa').value='';if(!f)return;
   if(!$('dlg').open)begin(null);show('live');$('clock').textContent='…';$('done').disabled=true;$('done').textContent='Reading the sound';take(f,++token)};
@@ -358,7 +355,6 @@ $('del').onclick=async()=>{const b=$('del');if(!b.classList.contains('sure')){b.
   const p=cur;lock(true);try{await write({...unlock(p),['pads/'+p.id]:null,['audio/'+p.id]:null,['photo/'+p.id]:null,['keys/'+p.id]:null});buffers.delete(p.id+p.v);lock(false);close()}
   catch(e){lock(false);fail(e?.code==='refused'?'That was not allowed. Only the person who added a sound, or the owner, can delete it.':'It was not deleted. Try again.')}};
 $('dl').onclick=async()=>{const p=cur;try{const u=await readClip(p),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'audio/mpeg'}));a.download=((p.name||'sound').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sound')+'.mp3';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}catch{fail('The download did not go through.')}};
-$('stop').onclick=haltAll;
 addEventListener('keydown',e=>{if($('dlg').open||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const p=/^[1-9]$/.test(e.key)&&pads[e.key-1];if(p)hit(p)});
 addEventListener('resize',()=>$('dlg').open&&drawWave());
 
