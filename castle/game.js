@@ -1,6 +1,7 @@
 {
 const $=i=>document.getElementById(i),T=THREE,TAU=Math.PI*2,{clamp,hyp,U,B,L,mid}=Sim;
-const store={get(k){try{return JSON.parse(localStorage.getItem('cs_'+k))}catch{return null}},set(k,v){try{localStorage.setItem('cs_'+k,JSON.stringify(v))}catch{}}};
+/* add ?p=2 to the link for a second player on the same phone */
+const SEAT='cs'+(new URLSearchParams(location.search).get('p')?.match(/^[2-9]$/)?.[0]||'')+'_',store={get(k){try{return JSON.parse(localStorage.getItem(SEAT+k))}catch{return null}},set(k,v){try{localStorage.setItem(SEAT+k,JSON.stringify(v))}catch{}}};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* ================= Scene ================= */
 const cv=$('c'),ren=new T.WebGLRenderer({canvas:cv,antialias:true}),scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,260);ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.outputEncoding=T.sRGBEncoding;
