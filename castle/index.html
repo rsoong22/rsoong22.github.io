@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Castle under siege</title>
+<meta name="description" content="Build a castle, share the room code, and let your friends attack it. The base that holds out best wins.">
+<meta property="og:title" content="Castle under siege">
+<meta property="og:description" content="Build a castle, share the room code, and let your friends attack it.">
+<meta property="og:image" content="https://rsoong22.github.io/castle/icon.png">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;800&family=Cinzel:wght@700&display=swap">
+<style>
+:root{--wood:#3b2718;--wood2:#543a25;--wood3:#6d4d32;--dark:#21150c;--brass:#c9a45c;--brass2:#8d6c34;--text:#f5ead3;--mut:#cdb995;--red:#a3271d;--red2:#64130d;--blue:#2b5fb3;--ok:#86b04f;--cap:Cinzel,"Times New Roman",serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#4c5a34;color:var(--text);color-scheme:dark;font:500 16px/1.35 "Alegreya Sans","Segoe UI",sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;background:none;padding:0}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#c,#o{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}#o{pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.frame{background:linear-gradient(#5a3f29,var(--wood));box-shadow:inset 0 0 0 1px #7d5b3c,inset 0 0 0 3px var(--dark),inset 0 0 0 4px var(--brass2),0 4px 16px #0008}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Your town and the land around it"></canvas><canvas id="o"></canvas>
+
+<style>
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}#ui button,#ui .on-ui{pointer-events:auto}
+#top{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 16px;align-items:center;padding:9px 14px 10px}
+#age{font:700 19px/1.1 var(--cap)}
+.stat{display:flex;gap:7px;align-items:center;font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}.stat svg{width:23px;height:23px}
+#line{grid-column:1/-1;font-size:15px;color:var(--mut);line-height:1.25}#line b{color:var(--text)}
+#force{grid-column:1/-1;height:7px;background:var(--dark);border-radius:2px;overflow:hidden}#force i{display:block;height:100%;background:var(--red)}
+#midr{display:flex;justify-content:space-between;align-items:flex-start;padding:10px;flex:1;min-height:0}
+#say{background:#21150cd9;border-radius:6px;padding:7px 14px;font-size:16px;max-width:min(64vw,460px);margin:0 auto;text-align:center}
+#side{display:flex;flex-direction:column;gap:8px}
+.rb{width:48px;height:48px;border-radius:8px;display:grid;place-items:center}.rb svg{width:25px;height:25px;fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rb.on{background:var(--brass)}.rb.on svg{stroke:var(--dark)}.rb:disabled{opacity:.45}
+#low{display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px 10px;gap:10px}
+#mini{width:132px;height:84px;padding:5px;border-radius:8px;display:block;pointer-events:auto;touch-action:none}
+#horn{background:linear-gradient(#c23a2d,var(--red));font:700 20px/1.1 var(--cap);padding:14px 20px;border-radius:8px;box-shadow:inset 0 0 0 2px #e0755f66,0 4px 0 var(--red2),0 8px 20px #0008;color:#fff}#horn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--red2)}
+#lowr{display:flex;flex-direction:column;align-items:flex-end;gap:8px}#lowr .alt{pointer-events:auto}
+#spd{display:flex;gap:6px}.sb{min-width:50px;min-height:44px;border-radius:7px;font-weight:800;padding:0 12px}.sb.on{background:var(--brass);color:var(--dark)}
+#pan{padding:10px 10px 12px;display:flex;gap:10px;align-items:stretch}
+#info{flex:0 0 auto;max-width:210px;padding:2px 4px;align-self:center}#info b{font:700 18px/1.15 var(--cap);display:block}#info span{display:block;color:var(--mut);font-size:14px;line-height:1.25;margin-top:3px}#info u{display:block;height:6px;background:var(--dark);border-radius:2px;margin-top:6px;overflow:hidden}#info u i{display:block;height:100%;background:var(--ok)}
+#cmd{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;flex:1;padding:1px}#cmd::-webkit-scrollbar{display:none}
+.t{flex:0 0 76px;background:linear-gradient(#7a5a3b,#553b26);border-radius:7px;box-shadow:inset 0 0 0 1px #93714b,0 2px 0 var(--dark);padding:3px 2px 6px;text-align:center;font-size:14px;font-weight:800;line-height:1.08;position:relative;display:flex;flex-direction:column;align-items:center}
+.t img,.t svg{width:68px;height:48px;object-fit:contain;display:block}.t svg{padding:9px;fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.t em{font-style:normal;color:#ffd984;margin-top:auto;padding-top:2px}.t.on{background:var(--brass);color:var(--dark)}.t.on em{color:var(--dark)}.t.on svg{stroke:var(--dark)}.t.no{filter:saturate(.35);opacity:.6}
+.t i{position:absolute;right:4px;top:4px;background:var(--red);color:#fff;border-radius:9px;min-width:20px;font-style:normal;font-size:14px;line-height:20px}.t u{position:absolute;left:5px;right:5px;bottom:3px;height:4px;background:var(--dark);border-radius:2px;overflow:hidden}.t u b{display:block;height:100%;background:var(--ok)}
+@media(max-width:640px){#top{grid-template-columns:1fr auto auto}#info{max-width:112px}#info b{font-size:16px}#mini{width:112px;height:74px}}
+@media(min-width:1000px){#cmd{justify-content:center}}
+</style>
+<div id="ui">
+  <div id="top" class="frame on-ui">
+    <div id="age"></div><div class="stat" title="Gold"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="9" ry="5" fill="#8d6417"/><ellipse cx="12" cy="13.500" rx="9" ry="5" fill="#e9b43c"/><ellipse cx="12" cy="10" rx="9" ry="5" fill="#a8791f"/><ellipse cx="12" cy="8" rx="9" ry="5" fill="#ffd55e"/></svg><span id="gold"></span></div>
+    <div class="stat" title="Soldiers"><svg viewBox="0 0 24 24"><path fill="#4f86dc" d="M12 2l8 3v6c0 6-4 9.500-8 11-4-1.500-8-5-8-11V5z"/><path fill="#2b5fb3" d="M12 2l8 3v6c0 6-4 9.500-8 11z"/></svg><span id="pop"></span></div>
+    <div id="line"></div><div id="force" hidden><i></i></div>
+  </div>
+  <div id="midr"><div style="width:48px"></div><div id="say" role="status" hidden></div>
+    <div id="side"><button class="rb frame" id="bmenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="rb frame" id="bturn" aria-label="Turn the view"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button>
+      <button class="rb frame" id="barmy" aria-label="Select all soldiers"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M15 5h4v4M19 19L5 5M5 9V5h4M7 14l3 3M17 14l-3 3"/></svg></button>
+      <button class="rb frame" id="bbox" aria-label="Drag a box to select soldiers"><svg viewBox="0 0 24 24"><path stroke-dasharray="3.500 3.500" d="M4 4h16v16H4z"/></svg></button>
+      <button class="rb frame" id="bundo" aria-label="Undo last thing built"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3"/></svg></button></div></div>
+  <div id="low"><canvas id="mini" class="frame" aria-label="Map. Tap to look there"></canvas>
+    <div id="lowr"><div id="spd"><button class="sb frame" data-s="1">1×</button><button class="sb frame" data-s="2">2×</button><button class="sb frame" data-s="4">4×</button></div><button id="alt2" class="alt" hidden></button><button id="alt1" class="alt" hidden></button><button id="horn">Sound the horn</button><button id="main" class="go" hidden></button></div></div>
+  <div id="pan" class="frame on-ui"><div id="info"></div><div id="cmd"></div></div>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;background:#120b06b8;display:flex;overflow:auto;padding:16px}.sheet>div{margin:auto;border-radius:12px;max-width:520px;width:100%;padding:24px 22px}
+.sheet h2{font:700 32px/1.1 var(--cap);margin:0 0 6px}.sheet h3{font:700 18px/1.1 var(--cap);margin:20px 0 9px}.sheet p{margin:0 0 10px;color:var(--mut)}
+.go{background:linear-gradient(#c23a2d,var(--red));color:#fff;font:700 18px/1.1 var(--cap);padding:14px 20px;border-radius:8px;box-shadow:0 4px 0 var(--red2)}.alt{background:linear-gradient(#7a5a3b,#553b26);font-weight:800;border-radius:8px;min-height:46px;padding:8px 16px;box-shadow:inset 0 0 0 1px #93714b,0 3px 0 var(--dark)}.alt.on{background:var(--brass);color:var(--dark)}.alt:disabled{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.fig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fig div{background:#21150c99;border-radius:8px;padding:10px 12px;font-size:14px;color:var(--mut);line-height:1.2}.fig b{display:block;font:700 25px/1.1 var(--cap);color:var(--text)}
+.bars{display:grid;gap:8px}.bars div{display:grid;grid-template-columns:112px 1fr 92px;gap:10px;align-items:center;font-size:15px}.bars u{display:block;height:12px;background:var(--dark);border-radius:2px;overflow:hidden}.bars i{display:block;height:100%;background:var(--brass)}.bars span{color:var(--mut);font-size:14px;text-align:right}
+input{font:inherit;font-weight:800;color:var(--text);background:#21150c;border:0;box-shadow:inset 0 0 0 1px var(--brass2);border-radius:8px;min-height:48px;padding:8px 14px;width:100%;user-select:text;-webkit-user-select:text}input::placeholder{color:#a08a68;font-weight:500}label{display:block;font-weight:800;margin:0 0 5px}
+.join{display:grid;grid-template-columns:1fr auto;gap:10px}#jcode{text-transform:uppercase;letter-spacing:.14em}.err{color:#ffb3a4;margin:10px 0 0}
+.units{display:grid;gap:6px}.units div{display:grid;grid-template-columns:54px 1fr auto auto auto;gap:8px;align-items:center}.units img{width:54px;height:44px;object-fit:contain;background:#21150c99;border-radius:7px}.units output{min-width:26px;text-align:center;font-weight:800;font-size:18px}.units .alt{min-width:44px;padding:0}
+#sides,#rsides{display:flex;gap:8px;flex-wrap:wrap}.sheet ul{margin:0;padding-left:20px;color:var(--mut)}.sheet li{margin:4px 0}
+</style>
+<div id="rep" class="sheet" hidden><div class="frame"><h2 id="rh"></h2><p id="rp"></p><div class="fig" id="rf"></div><h3>Who did the fighting</h3><div class="bars" id="rb"></div><div class="row"><button id="rok" class="go"></button><button id="rre" class="alt"></button></div></div></div>
+<div id="tst" class="sheet" hidden><div class="frame"><h2>Test attack</h2><p>Send any army at your town. Afterwards everything goes back to how it was, and no gold is earned.</p><div id="units" class="units"></div><h3>They come from</h3><div id="sides"></div><div class="row"><button id="tgo" class="go">Attack</button><button id="tno" class="alt">Cancel</button></div></div></div>
+<div id="menu" class="sheet" hidden><div class="frame"><h2>Castle under siege</h2><ul><li>Pick a wall, then drag across the land to draw it. Tap a wall with the Gate tool to add a gate.</li><li>Tap a soldier to select it, tap twice for all of that kind, then tap where to go or who to attack.</li><li>Killing attackers is the only way to earn gold.</li><li>Nobody attacks until you sound the horn.</li></ul>
+  <div class="row"><button id="mgo" class="go">Back to the town</button><button id="mtest" class="alt">Test attack</button><button id="mhome" class="alt">Play with friends</button><button id="msnd" class="alt"></button></div><h3>Start over</h3><p>This replaces your current town.</p><div class="row" style="margin-top:0"><button id="mnew" class="alt">New town</button><button id="mfree" class="alt">Free build, unlimited gold</button></div></div></div>
+<style>
+.ppl{list-style:none;padding:0!important;margin:0;display:grid;gap:8px}.ppl>li{margin:0;background:#21150c99;border-radius:8px;padding:10px 12px;color:var(--mut);display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;line-height:1.25}.ppl b{color:var(--text);font-size:18px;overflow-wrap:anywhere}.ppl .sc{font:700 24px/1 var(--cap);color:#ffd984;text-align:right}.ppl span{font-size:15px}.ppl .go,.ppl .alt{font-size:16px;padding:10px 16px;min-height:44px}.ppl .act{grid-row:1/3;grid-column:2}
+.code{font:700 30px/1 var(--cap);letter-spacing:.12em;color:#ffd984;user-select:all;-webkit-user-select:all}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.link{color:var(--mut);text-decoration:underline;min-height:44px}
+#purse{position:sticky;bottom:-16px;background:var(--wood);margin:16px -6px 0;padding:10px 6px 14px}#purse p{margin:0 0 8px;font-weight:800;color:#ffd984}
+</style>
+<div id="home" class="sheet"><div class="frame"><h2>Castle under siege</h2><p id="hsub">Build a base, then your friends attack it. The base that holds out best wins. You don't need to be online at the same time.</p>
+  <form id="hform"><label for="hname">Your name</label><input id="hname" maxlength="16" autocomplete="nickname" autocapitalize="words" required>
+  <div class="row" id="hmake"><button class="go" id="hnew" type="submit">Create a room</button></div>
+  <h3 id="hor">Or join one</h3><div class="join"><div><input id="jcode" aria-label="Room code" maxlength="5" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Room code"></div><button class="alt" id="hjoin" type="button">Join</button></div></form><p class="err" id="herr" role="alert" hidden></p>
+  <div id="hrec" hidden><h3>Your rooms</h3><div class="row" style="margin-top:0" id="hlist"></div></div>
+  <h3>On your own</h3><button class="alt" id="hsolo">Play against the computer</button></div></div>
+<div id="room" class="sheet" hidden><div class="frame"><div class="head"><div><h2 style="font-size:24px;margin:0" id="rtitle"></h2><span class="code" id="rcode"></span></div><button class="alt" id="rshare">Invite friends</button></div><p id="rsay"></p><div class="row" style="margin:0 0 4px" id="rgo"></div>
+  <h3>Players</h3><ul class="ppl" id="rppl"></ul><div id="rrb" hidden><h3>Battles</h3><ul class="ppl" id="rraids"></ul></div><p class="err" id="rerr" role="alert" hidden></p>
+  <div class="row"><button class="link" id="rhow">How it works</button><button class="link" id="rleave">Other rooms</button></div>
+  <ul id="rhelp" hidden><li>Everyone gets the same gold to build a base. Lock it in when you're happy.</li><li>Then you raid each other base once, with the same war chest. Pick your army and where it attacks from.</li><li>The battle plays out by itself. Your army wins by destroying the town center within 150 seconds.</li><li>Your score is how well your own base held, out of 100, averaged over everyone who raided it.</li><li>Each new round you keep your base and get more gold.</li></ul></div></div>
+<div id="raid" class="sheet" hidden><div class="frame"><h2 id="raidh"></h2><p>You get one raid on this base, so choose well.</p><div id="runits" class="units"></div><h3>They come from</h3><div id="rsides"></div><div id="purse"><p id="rleft" role="status"></p><div class="row" style="margin:0"><button id="rgoo" class="go">Attack</button><button id="rback" class="alt">Look again</button></div></div></div></div>
+<div id="res" class="sheet" hidden><div class="frame"><h2 id="resh"></h2><p id="resp"></p><div class="fig" id="resf"></div><div class="row"><button id="resok" class="go">Back to the room</button><button id="resre" class="alt">Watch again</button></div></div></div>
+<div id="lock" class="sheet" hidden><div class="frame"><h2>Lock in this base?</h2><p id="lockp"></p><div class="row"><button id="lockok" class="go">Lock it in</button><button id="lockno" class="alt">Keep building</button></div></div></div>
+<div id="wait" class="sheet" hidden><div class="frame" style="text-align:center"><p id="waitp" style="margin:0" role="status"></p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="sim.js"></script>
+<script src="models.js"></script>
+<script src="game.js"></script>
+<script src="match.js"></script>
+</body>
+</html>
